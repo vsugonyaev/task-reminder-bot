@@ -185,6 +185,11 @@ public class ArtifactDialogs implements AutoCloseable {
         }
     }
 
+    /** Everyone the bot has seen in this chat (for the mention-all in reminders). */
+    public synchronized List<Person> members(long chatId) {
+        return repo.chatMembers(chatId);
+    }
+
     public synchronized void onCommand(String command, long chatId, User from, int messageId) {
         Kind kind = switch (command) {
             case "/artifact_add" -> Kind.ADD;

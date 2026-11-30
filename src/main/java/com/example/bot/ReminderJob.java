@@ -32,7 +32,8 @@ public class ReminderJob implements Job {
                 return;
             }
 
-            bot.sendPinAndAutoUnpin(config.chatId(), bot.reminderText(today), config.untilUnpinTime());
+            bot.sendPinAndAutoUnpin(config.chatId(),
+                    bot.reminderText(today) + bot.mentionAll(config.chatId()), config.untilUnpinTime());
         } catch (Exception e) {
             log.error("Failed to send reminder", e);
         }

@@ -230,7 +230,7 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
                     }
                     boolean start = arg.equalsIgnoreCase("start");
                     LocalDate day = start ? nextPlanningDay() : nextReminderDay();
-                    String text = start ? sprintStartText(day) : reminderText(day);
+                    String text = start ? sprintStartText(day) : reminderText(day) + mentionAll(chatId);
                     String msg = "🧪 <i>Тест: так будет выглядеть " + (start ? "предупреждение " : "напоминание ")
                             + DATE.format(day) + ". Сообщение удалится через "
                             + config.commandsDeleteAfter().toMinutes() + " мин.</i>\n\n" + text;
@@ -387,6 +387,27 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
         } catch (TelegramApiException e) {
             throw new RuntimeException("Failed to send meeting reminder", e);
         }
+    }
+
+    /** One smiley per mentioned member: the reminder text (~300 chars) + 50 smiles fits the 4096 limit. */
+    private static final int MAX_MENTIONED = 50;
+
+    /**
+     * Silent mention of everyone the bot has seen in the chat: a row of smileys, each linking to one member
+     * (tg://user?id= links notify like @mentions). Empty when artifacts are disabled or nobody is known yet.
+     */
+    public String mentionAll(long chatId) {
+        if (artifacts == null) {
+            return "";
+        }
+        List<Person> members = artifacts.members(chatId);
+        if (members.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder("\n\n");
+        members.stream().limit(MAX_MENTIONED)
+                .forEach(p -> sb.append("<a href=\"tg://user?id=").append(p.userId()).append("\">🙂</a>"));
+        return sb.toString();
     }
 
     /** Text of the reminder to close tasks for the given day. */
