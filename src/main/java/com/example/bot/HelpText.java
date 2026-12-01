@@ -11,8 +11,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * /help text: what the bot does and which commands it has. Built from the config, so times,
- * meetings and access rules are always current.
+ * Текст /help: что делает бот и какие у него команды. Строится из конфигурации,
+ * поэтому время, встречи и правила доступа всегда актуальны.
  */
 final class HelpText {
 
@@ -21,8 +21,8 @@ final class HelpText {
     private HelpText() {}
 
     /**
-     * @param artifactsEnabled whether artifact commands are on (artifacts.enabled)
-     * @param rights permissions of the user who asked (null outside work/test chats or when artifacts are off)
+     * @param artifactsEnabled включены ли команды артефактов (artifacts.enabled)
+     * @param rights права пользователя, запросившего справку (null вне рабочего/тестового чата или при выключенных артефактах)
      */
     static String build(AppConfig config, ChatKind kind, boolean artifactsEnabled, Set<Permission> rights) {
         String zone = config.zoneLabel();
@@ -95,7 +95,7 @@ final class HelpText {
                 + config.meetingDeleteAfter().toMinutes() + " мин\n");
     }
 
-    /** "SA, BA, …" — tags allowed besides admins; empty rule — any tagged member. */
+    /** «SA, BA, …» — теги, которым разрешено действие, помимо админов; пустое правило — любой участник с тегом. */
     private static String who(AppConfig config, Permission permission) {
         Set<String> tags = config.accessRules().getOrDefault(permission, Set.of());
         return tags.isEmpty() ? "участники с любым тегом" : Html.escape(String.join(", ", sortedTags(tags)));

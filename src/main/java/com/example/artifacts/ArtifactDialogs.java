@@ -27,17 +27,17 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Step-by-step dialogs (inline buttons + one "panel" message edited in place) for artifact commands:
+ * Пошаговые диалоги (inline-кнопки + одно «панельное» сообщение, редактируемое на месте) для команд артефактов:
  *
- *  - /artifact_add      — choose or create an epic (a new one gets an optional "assignees" step); then the epic
- *                         panel: add links (type, link, title), replace / rename / delete links, assignees;
- *  - /artifacts         — choose an epic, get its assignees and links;
- *  - /archivate         — archive an epic;
- *  - /archiv_list       — the same as /artifacts for archived epics.
+ *  - /artifact_add      — выбрать или создать эпик (у нового есть необязательный шаг «исполнители»); затем панель эпика:
+ *                         добавить ссылки (тип, ссылка, название), заменить / переименовать / удалить ссылки, исполнители;
+ *  - /artifacts         — выбрать эпик, получить его исполнителей и ссылки;
+ *  - /archivate         — отправить эпик в архив;
+ *  - /archiv_list       — то же, что /artifacts, но для архивных эпиков.
  *
- * One dialog per user per chat; only its author can press the buttons. When a dialog ends (done, cancelled
- * or timed out) all its messages are deleted; results are posted separately and deleted after a while.
- * Not thread-safe by itself — all entry points are synchronized.
+ * Один диалог на пользователя на чат; кнопки может нажимать только его автор. Когда диалог завершается
+ * (готово, отмена или таймаут), все его сообщения удаляются; результаты публикуются отдельно и удаляются спустя время.
+ * Сам по себе не потокобезопасен — все точки входа synchronized.
  */
 public class ArtifactDialogs implements AutoCloseable {
 
@@ -54,13 +54,13 @@ public class ArtifactDialogs implements AutoCloseable {
         COMMANDS.put(ARCHIVE_LIST_COMMAND, "Артефакты архивных эпиков");
     }
 
-    /** Renamed commands: old name -> new one (the bot answers with a hint). */
+    /** Переименованные команды: старое имя -> новое (бот отвечает подсказкой). */
     public static final Map<String, String> RENAMED_COMMANDS = Map.of(
             "/artifact_edit", "/artifact_add",
             "/epic_archive", "/archivate",
             "/artifacts_archive", ARCHIVE_LIST_COMMAND);
 
-    /** Available only in test chats: permanently deletes artifact data created in the chat. */
+    /** Доступна только в тестовых чатах: безвозвратно удаляет данные артефактов, созданные в чате. */
     public static final String CLEANUP_COMMAND = "/test_cleanup";
 
     private static final int PAGE_SIZE = 8;
@@ -69,7 +69,7 @@ public class ArtifactDialogs implements AutoCloseable {
     private static final int MAX_BUTTON_TEXT = 48;
     private static final int MAX_NAME = 64;
 
-    /** ADD is /artifact_add — adding and editing artifacts of an epic. */
+    /** ADD — это /artifact_add: добавление и редактирование артефактов эпика. */
     private enum Kind { ADD, VIEW, VIEW_ARCHIVED, ARCHIVE, CLEANUP }
 
     private enum Step {
@@ -78,7 +78,7 @@ public class ArtifactDialogs implements AutoCloseable {
         TEAM_ROLES, TEAM_PEOPLE, TEAM_MANUAL
     }
 
-    /** Steps that wait for a text message from the dialog author. */
+    /** Шаги, на которых диалог ждёт текстовое сообщение от автора. */
     private static final Set<Step> TEXT_STEPS = Set.of(
             Step.EPIC_SELECT, Step.EPIC_CONFIRM, Step.LINK_INPUT, Step.TEAM_MANUAL);
 
@@ -102,23 +102,23 @@ public class ArtifactDialogs implements AutoCloseable {
         String type;
         Long artifactId;
         String pendingUrl;
-        /** Fixed title of the slot being filled: "БТ" or "СТ ВТБО". */
+        /** Фиксированное название заполняемого слота: «БТ» или «СТ ВТБО». */
         String pendingTitle;
-        /** The system choice changes the system of an existing СТ / Макеты link instead of adding one. */
+        /** Выбор системы меняет систему существующей ссылки СТ / Макеты, а не добавляет новую. */
         boolean changingSystem;
-        /** Changes made in this /artifact_add dialog, for the final summary. */
+        /** Изменения, сделанные в этом диалоге /artifact_add, — для итоговой сводки. */
         final List<String> savedLines = new ArrayList<>();
         boolean teamEdited;
 
-        /** Assignees step of a just created epic: continue to the type choice afterwards. */
+        /** Шаг исполнителей только что созданного эпика: после него продолжаем выбором типа. */
         boolean teamThenTypes;
         String role;
         int peoplePage;
         List<Person> admins;
-        /** Member tags looked up in this dialog (userId -> tag, "" for none). */
+        /** Теги участников, найденные в этом диалоге (userId -> тег, "" если нет). */
         final Map<Long, String> tags = new HashMap<>();
 
-        /** The author just wrote a message: the next render re-posts the panel below it. */
+        /** Автор только что написал сообщение: следующий рендер опубликует панель ниже него. */
         boolean repost;
 
         Session(Kind kind, long chatId, User from) {
@@ -137,7 +137,7 @@ public class ArtifactDialogs implements AutoCloseable {
     private final List<String> types;
     private final List<String> roles;
     private final Map<String, String> roleTags;
-    /** Types whose links are per system (СТ, Макеты) and the systems (ВТБО, ВТБ Про). */
+    /** Типы, у которых ссылки зависят от системы (СТ, Макеты), и сами системы (ВТБО, ВТБ Про). */
     private final List<String> systemTypes;
     private final List<String> systems;
     private final Duration resultTtl;
@@ -150,7 +150,7 @@ public class ArtifactDialogs implements AutoCloseable {
     });
 
     /**
-     * @param roleTags role -> member tag whose owners are offered first as assignees (БА -> BA)
+     * @param roleTags роль -> тег участника, чьи обладатели предлагаются первыми в исполнители (БА -> BA)
      */
     public ArtifactDialogs(ChatApi chat, ArtifactRepository repo, EpicMatcher matcher, List<String> types,
                            List<String> roles, Map<String, String> roleTags, List<String> systemTypes, List<String> systems,
@@ -171,9 +171,9 @@ public class ArtifactDialogs implements AutoCloseable {
         sweeper.scheduleWithFixedDelay(this::expireSessions, 30, 30, TimeUnit.SECONDS);
     }
 
-    // ------------------------------------------------------------------ entry points
+    // ------------------------------------------------------------------ точки входа
 
-    /** Remembers a chat member, so they can be picked as an assignee (Telegram gives bots no member list). */
+    /** Запоминает участника чата, чтобы предлагать его в исполнители (Telegram не даёт ботам список участников). */
     public synchronized void rememberMember(long chatId, User from) {
         if (Boolean.TRUE.equals(from.getIsBot())) {
             return;
@@ -185,7 +185,7 @@ public class ArtifactDialogs implements AutoCloseable {
         }
     }
 
-    /** Everyone the bot has seen in this chat (for the mention-all in reminders). */
+    /** Все, кого бот видел в этом чате (для упоминания всех в напоминаниях). */
     public synchronized List<Person> members(long chatId) {
         return repo.chatMembers(chatId);
     }
@@ -207,7 +207,7 @@ public class ArtifactDialogs implements AutoCloseable {
             case VIEW, VIEW_ARCHIVED -> true;
         };
         if (!allowed) {
-            // Silently: a reply would let anyone spam the chat
+            // Молча: ответ позволил бы кому угодно спамить в чат
             chat.delete(chatId, messageId);
             return;
         }
@@ -250,12 +250,12 @@ public class ArtifactDialogs implements AutoCloseable {
         log.info("Dialog {} started by {} in chat {}", kind, s.user, chatId);
     }
 
-    /** Returns true if the message was consumed by a dialog waiting for text input. */
+    /** Возвращает true, если сообщение поглощено диалогом, ждущим текстовый ввод. */
     public synchronized boolean onText(long chatId, User from, int messageId, String text) {
         return onText(chatId, from, messageId, text, List.of());
     }
 
-    /** Entities let a link be taken from Telegram markup, e.g. text with a hidden link copied from a browser. */
+    /** Сущности позволяют взять ссылку из разметки Telegram, например из текста со скрытой ссылкой, скопированного из браузера. */
     public synchronized boolean onText(long chatId, User from, int messageId, String text, List<MessageEntity> entities) {
         Session s = sessions.get(key(chatId, from.getId()));
         if (s == null || !TEXT_STEPS.contains(s.step)) {
@@ -263,7 +263,7 @@ public class ArtifactDialogs implements AutoCloseable {
         }
         s.userMessages.add(messageId);
         s.lastActivity = Instant.now();
-        // The reply pushed the panel up (on phones — behind the keyboard): show the next step below it
+        // Ответ поднял панель выше (на телефонах — за клавиатуру): покажем следующий шаг ниже него
         s.repost = true;
 
         try {
@@ -319,13 +319,13 @@ public class ArtifactDialogs implements AutoCloseable {
         new ArrayList<>(sessions.values()).forEach(this::cleanup);
     }
 
-    // ------------------------------------------------------------------ actions
+    // ------------------------------------------------------------------ действия
 
     private void onAction(Session s, String action, String arg) {
         switch (action) {
             case "x" -> {
                 if (s.kind == Kind.ADD && s.epic != null && s.step != Step.HUB) {
-                    // Inside an epic "Отмена" only drops the current step
+                    // Внутри эпика «Отмена» отменяет только текущий шаг
                     showHub(s);
                     return;
                 }
@@ -336,7 +336,7 @@ public class ArtifactDialogs implements AutoCloseable {
                 cleanup(s);
                 log.info("Dialog {} cancelled by {} in chat {}", s.kind, s.user, s.chatId);
             }
-            case "n" -> { /* page counter, no-op */ }
+            case "n" -> { /* счётчик страниц, ничего не делает */ }
             case "p" -> {
                 s.page = Integer.parseInt(arg);
                 renderEpicSelect(s);
@@ -379,7 +379,7 @@ public class ArtifactDialogs implements AutoCloseable {
                 }
             }
             case "ren" -> {
-                // Only СТ / Макеты have a changeable part — the system (ВТБО / ВТБ Про)
+                // Сменить можно только часть СТ / Макетов — систему (ВТБО / ВТБ Про)
                 if (s.step == Step.ACTION_SELECT && can(s, Permission.ARTIFACT_EDIT) && systemTypes.contains(s.type)) {
                     s.changingSystem = true;
                     showSystemSelect(s);
@@ -421,7 +421,7 @@ public class ArtifactDialogs implements AutoCloseable {
                     cleanup(s);
                 }
             }
-            // --- assignees ---
+            // --- исполнители ---
             case "team" -> {
                 if (can(s, Permission.ARTIFACT_EDIT)) {
                     s.teamThenTypes = false;
@@ -455,7 +455,7 @@ public class ArtifactDialogs implements AutoCloseable {
             case "roles" -> showTeamRoles(s);
             case "tdone" -> {
                 if (s.teamThenTypes) {
-                    // New epic: assignees are done, go on to its first link
+                    // Новый эпик: исполнители назначены, переходим к его первой ссылке
                     s.teamThenTypes = false;
                     s.step = Step.TYPE_SELECT;
                     renderTypeSelect(s);
@@ -481,11 +481,11 @@ public class ArtifactDialogs implements AutoCloseable {
                                 + ARCHIVE_LIST_COMMAND + ".</i>",
                         keyboard(row(button("📦 В архив", "yes"), cancelButton())));
             }
-            default -> { /* CLEANUP has no epic choice */ }
+            default -> { /* CLEANUP не выбирает эпик */ }
         }
     }
 
-    /** A new epic: offer the optional assignees step, then continue with the type choice. */
+    /** Новый эпик: предлагаем необязательный шаг исполнителей, затем продолжаем выбором типа. */
     private void onEpicCreated(Session s, Epic epic) {
         s.epic = epic;
         s.notice = null;
@@ -494,8 +494,8 @@ public class ArtifactDialogs implements AutoCloseable {
     }
 
     /**
-     * Epic panel of /artifact_add: its assignees and links. A link opens replace / rename / delete;
-     * "➕ Добавить ссылку", "👥 Исполнители", "✅ Готово" (summary of everything changed in the dialog).
+     * Панель эпика в /artifact_add: его исполнители и ссылки. Нажатие на ссылку открывает замену / переименование /
+     * удаление; «➕ Добавить ссылку», «👥 Исполнители», «✅ Готово» (сводка всего изменённого в диалоге).
      */
     private void showHub(Session s) {
         s.step = Step.HUB;
@@ -574,8 +574,8 @@ public class ArtifactDialogs implements AutoCloseable {
     }
 
     /**
-     * Titles are fixed: the type itself ("БТ"), or the type and the system for СТ / Макеты ("СТ ВТБО").
-     * One link per such slot — choosing a filled slot replaces its link.
+     * Названия фиксированные: сам тип («БТ») или тип и система для СТ / Макетов («СТ ВТБО»).
+     * Одна ссылка на такой слот — выбор заполненного слота заменяет его ссылку.
      */
     private void onTypeChosen(Session s, String type) {
         s.type = type;
@@ -626,12 +626,12 @@ public class ArtifactDialogs implements AutoCloseable {
         askLink(s);
     }
 
-    /** "СТ" + "ВТБО" -> "СТ ВТБО". */
+    /** «СТ» + «ВТБО» -> «СТ ВТБО». */
     private static String systemTitle(String type, String system) {
         return type + " " + system;
     }
 
-    /** The link already filling this slot (same title), if any. */
+    /** Ссылка, уже заполняющая этот слот (с тем же названием), если есть. */
     private Optional<Artifact> slot(Session s, String title) {
         return repo.artifacts(s.epic.id()).stream()
                 .filter(a -> a.displayTitle().equalsIgnoreCase(title))
@@ -660,7 +660,7 @@ public class ArtifactDialogs implements AutoCloseable {
             showHub(s);
             return;
         }
-        // Documents are usually added several at once: offer the next one right away
+        // Документы обычно добавляют по несколько сразу: сразу предлагаем следующий
         s.type = null;
         s.artifactId = null;
         s.pendingUrl = null;
@@ -676,7 +676,7 @@ public class ArtifactDialogs implements AutoCloseable {
         return !s.savedLines.isEmpty() || s.teamEdited;
     }
 
-    /** End of /artifact_add: one summary of everything changed in this dialog. */
+    /** Конец /artifact_add: единая сводка всего, что изменено в этом диалоге. */
     private void finishAdding(Session s) {
         StringBuilder sb = new StringBuilder("✅ <b>").append(Html.escape(s.epic.title())).append("</b>\n");
         if (s.teamEdited) {
@@ -739,7 +739,7 @@ public class ArtifactDialogs implements AutoCloseable {
             return;
         }
 
-        // Search within the list the dialog works with
+        // Поиск внутри списка, с которым работает диалог
         List<Epic> base = repo.epics(s.chatId, s.kind == Kind.VIEW_ARCHIVED);
         List<Epic> found = parsed != null
                 ? base.stream().filter(e -> e.key().equals(parsed.key())).toList()
@@ -764,13 +764,13 @@ public class ArtifactDialogs implements AutoCloseable {
         renderEpicSelect(s);
     }
 
-    /** What the author typed on the epic step and what the bot did with it — to see why an epic was not created. */
+    /** Что автор ввёл на шаге эпика и что бот с этим сделал — чтобы понять, почему эпик не создался. */
     private void logEpicInput(Session s, String text, String outcome) {
         log.info("Dialog {}: epic input \"{}\" from {} in chat {} -> {}", s.kind,
                 text.length() > 120 ? text.substring(0, 120) + "…" : text, s.user, s.chatId, outcome);
     }
 
-    // ------------------------------------------------------------------ assignees
+    // ------------------------------------------------------------------ исполнители
 
     private void showTeamRoles(Session s) {
         s.step = Step.TEAM_ROLES;
@@ -798,7 +798,7 @@ public class ArtifactDialogs implements AutoCloseable {
             String tag = hasRoleTag(s, p) ? " · " + tagOf(s, p.userId()) : "";
             buttons.add(button((selected ? "✅ " : "") + p.name() + tag, "u:" + p.userId()));
         }
-        // Names typed by hand: shown as selected, a press removes them
+        // Имена, введённые вручную: показаны выбранными, нажатие удаляет их
         inRole.stream().filter(a -> a.userId() == null)
                 .forEach(a -> buttons.add(button("✅ " + a.name(), "m:" + a.id())));
 
@@ -832,7 +832,7 @@ public class ArtifactDialogs implements AutoCloseable {
                 keyboard(rows));
     }
 
-    /** People the bot knows in this chat (seen members + administrators), by name. */
+    /** Люди, которых бот знает в этом чате (увиденные участники + администраторы), по имени. */
     private List<Person> candidates(Session s) {
         if (s.admins == null) {
             s.admins = chat.administrators(s.chatId);
@@ -840,18 +840,18 @@ public class ArtifactDialogs implements AutoCloseable {
         Map<Long, Person> byId = new LinkedHashMap<>();
         repo.chatMembers(s.chatId).forEach(p -> byId.put(p.userId(), p));
         s.admins.forEach(p -> byId.putIfAbsent(p.userId(), p));
-        // Assigned earlier but no longer seen — keep them visible so they can be removed
+        // Назначенные ранее, но больше не виденные — оставляем видимыми, чтобы их можно было удалить
         repo.assignees(s.epic.id()).stream()
                 .filter(a -> a.role().equals(s.role) && a.userId() != null && !byId.containsKey(a.userId()))
                 .forEach(a -> byId.put(a.userId(), new Person(a.userId(), a.name(), null)));
-        // Members whose tag matches the role (BA for БА, …) go first, then everyone else by name
+        // Участники, чей тег совпадает с ролью (BA для БА, …), идут первыми, остальные — по имени
         List<Person> result = new ArrayList<>(byId.values());
         result.sort(Comparator.comparing((Person p) -> !hasRoleTag(s, p))
                 .thenComparing(Person::name, String.CASE_INSENSITIVE_ORDER));
         return result;
     }
 
-    /** Tag that corresponds to the current role (БА -> BA), or null if the role has none. */
+    /** Тег, соответствующий текущей роли (БА -> BA), или null, если у роли его нет. */
     private String roleTag(Session s) {
         return s.role == null ? null : roleTags.get(s.role);
     }
@@ -861,7 +861,7 @@ public class ArtifactDialogs implements AutoCloseable {
         return wanted != null && wanted.equalsIgnoreCase(tagOf(s, p.userId()));
     }
 
-    /** Member tag, looked up once per dialog (Telegram asks one member at a time). */
+    /** Тег участника, запрашивается один раз за диалог (Telegram отдаёт по одному участнику за раз). */
     private String tagOf(Session s, long userId) {
         String tag = s.tags.computeIfAbsent(userId, id -> {
             String t = chat.memberTag(s.chatId, id);
@@ -898,7 +898,7 @@ public class ArtifactDialogs implements AutoCloseable {
             onAction(s, "man", "");
             return;
         }
-        // A known member by @username or by exactly the same name — link the person, don't create a text duplicate
+        // Известный участник по @username или по точно такому же имени — привязываем человека, а не создаём текстовый дубликат
         String username = text.startsWith("@") ? text.substring(1) : null;
         Optional<Person> known = candidates(s).stream()
                 .filter(p -> username != null
@@ -909,7 +909,7 @@ public class ArtifactDialogs implements AutoCloseable {
         repo.addAssignee(s.epic.id(), s.role, known.map(Person::userId).orElse(null), name, s.user);
         s.teamEdited = true;
 
-        // Back to the roles: the step is clearly done (staying on the list invited a press that removed the person)
+        // Назад к ролям: шаг явно завершён (оставаться в списке провоцировало нажатие, которое удалило бы человека)
         s.notice = "✅ " + name + " — " + s.role;
         showTeamRoles(s);
     }
@@ -918,7 +918,7 @@ public class ArtifactDialogs implements AutoCloseable {
         return "👥 <b>Исполнители " + Html.escape(s.epic.title()) + "</b>\n\n";
     }
 
-    /** "БА - Алина Мамонтова\n…"; roles without people are shown as "—" or skipped. */
+    /** «БА - Алина Мамонтова\n…»; роли без людей показываются как «—» или пропускаются. */
     private String teamLines(long epicId, boolean skipEmpty) {
         Map<String, List<String>> byRole = new LinkedHashMap<>();
         roles.forEach(r -> byRole.put(r, new ArrayList<>()));
@@ -933,7 +933,7 @@ public class ArtifactDialogs implements AutoCloseable {
         return sb.toString();
     }
 
-    // ------------------------------------------------------------------ rendering
+    // ------------------------------------------------------------------ отрисовка
 
     private void renderEpicSelect(Session s) {
         render(s, epicSelectText(s), epicKeyboard(s));
@@ -1005,19 +1005,19 @@ public class ArtifactDialogs implements AutoCloseable {
         render(s, header(s) + "Выберите тип артефакта (✅ — ссылка уже есть, выбор заменит её):", keyboard(rows));
     }
 
-    /** "СТ ВТБО" stays as is; "ИБ Figma" of type Макеты becomes "Макеты · ИБ Figma". */
+    /** «СТ ВТБО» остаётся как есть; «ИБ Figma» типа Макеты становится «Макеты · ИБ Figma». */
     private static String artifactLabel(Artifact a) {
         String title = a.displayTitle();
         return title.toLowerCase().startsWith(a.type().toLowerCase()) ? title : a.type() + " · " + title;
     }
 
-    /** "📎 STRLP-123 · Name · СТ", ending with an empty line. */
+    /** «📎 STRLP-123 · Название · СТ», с пустой строкой в конце. */
     private String header(Session s) {
         StringBuilder sb = new StringBuilder(switch (s.kind) {
             case ARCHIVE -> "📦 ";
             default -> "📎 ";
         }).append("<b>").append(Html.escape(s.epic.title()));
-        // "СТ ВТБО" once the slot is known, otherwise just the type
+        // «СТ ВТБО», когда слот известен, иначе просто тип
         String what = s.pendingTitle != null && !s.changingSystem ? s.pendingTitle : s.type;
         if (what != null) {
             sb.append(" · ").append(Html.escape(what));
@@ -1026,7 +1026,7 @@ public class ArtifactDialogs implements AutoCloseable {
     }
 
     /**
-     * 📂 STRLP-101 · Name
+     * 📂 STRLP-101 · Название
      *
      * БА - Алина Мамонтова
      * Дизайн - Олег Кудряшов, Алина Султанова
@@ -1057,7 +1057,7 @@ public class ArtifactDialogs implements AutoCloseable {
             s.notice = null;
         }
         if (s.repost) {
-            // After a text reply the panel is above it: send it anew at the bottom instead of editing in place
+            // После текстового ответа панель оказалась выше: отправляем её заново внизу вместо правки на месте
             s.repost = false;
             int old = s.panelId;
             s.panelId = chat.send(s.chatId, text, keyboard);
@@ -1067,9 +1067,9 @@ public class ArtifactDialogs implements AutoCloseable {
         }
     }
 
-    // ------------------------------------------------------------------ lifecycle
+    // ------------------------------------------------------------------ жизненный цикл
 
-    /** Deletes the dialog messages and posts the result (deleted after resultTtl). */
+    /** Удаляет сообщения диалога и публикует результат (удаляется через resultTtl). */
     private void finish(Session s, String resultHtml) {
         cleanup(s);
         int id = chat.send(s.chatId, resultHtml, null);
@@ -1099,7 +1099,7 @@ public class ArtifactDialogs implements AutoCloseable {
         }
     }
 
-    // ------------------------------------------------------------------ helpers
+    // ------------------------------------------------------------------ вспомогательные методы
 
     private boolean can(long chatId, User user, Permission permission) {
         return access.allowed(chatId, user.getId(), permission);
@@ -1109,7 +1109,7 @@ public class ArtifactDialogs implements AutoCloseable {
         return access.allowed(s.chatId, s.userId, permission);
     }
 
-    /** By configured type order, then in the order they were added. */
+    /** По порядку типов из конфигурации, затем в порядке добавления. */
     private List<Artifact> sorted(List<Artifact> artifacts) {
         List<Artifact> result = new ArrayList<>(artifacts);
         result.sort(Comparator.comparingInt((Artifact a) -> typeOrder(a.type())).thenComparingLong(Artifact::id));
@@ -1125,7 +1125,7 @@ public class ArtifactDialogs implements AutoCloseable {
         return chatId + ":" + userId;
     }
 
-    /** "Алина Мамонтова" — as in the Telegram profile. */
+    /** «Алина Мамонтова» — как в профиле Telegram. */
     static String displayName(User u) {
         String name = u.getFirstName() + (u.getLastName() != null ? " " + u.getLastName() : "");
         return name.isBlank() && u.getUserName() != null ? "@" + u.getUserName() : name.trim();
@@ -1140,7 +1140,7 @@ public class ArtifactDialogs implements AutoCloseable {
         return Html.link(a.url(), a.displayTitle());
     }
 
-    /** "https://www.figma.com/file/abc..." -> "figma.com/file/abc…" */
+    /** «https://www.figma.com/file/abc...» -> «figma.com/file/abc…» */
     static String shortUrl(String url) {
         String s = url.replaceFirst("(?i)^https?://", "").replaceFirst("(?i)^www\\.", "");
         return s.length() > 40 ? s.substring(0, 39) + "…" : s;
@@ -1151,7 +1151,7 @@ public class ArtifactDialogs implements AutoCloseable {
         return InlineKeyboardButton.builder().text(label).callbackData(data).build();
     }
 
-    /** Back to the epic panel of /artifact_add. */
+    /** Назад к панели эпика в /artifact_add. */
     private static InlineKeyboardButton backButton() {
         return button("◀️ К эпику", "hub");
     }

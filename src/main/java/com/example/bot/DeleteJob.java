@@ -6,7 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Quartz job that deletes a previously sent message.
+ * Задача Quartz, которая удаляет ранее отправленное сообщение.
  */
 public class DeleteJob implements Job {
 

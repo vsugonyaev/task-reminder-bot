@@ -17,11 +17,11 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * SQLite storage for epics and artifacts.
+ * Хранилище эпиков и артефактов в SQLite.
  *
- * Epics belong to the chat they were created in. Work data is never deleted: epics are archived,
- * artifacts are soft-deleted, and every change of an artifact is written to artifact_history.
- * The only hard delete is {@link #deleteChatData} for test chats.
+ * Эпики принадлежат чату, в котором созданы. Рабочие данные не удаляются: эпики архивируются,
+ * артефакты помечаются удалёнными, а каждое изменение артефакта записывается в artifact_history.
+ * Единственное настоящее удаление — {@link #deleteChatData} для тестовых чатов.
  */
 public class ArtifactRepository implements AutoCloseable {
 
@@ -46,7 +46,7 @@ public class ArtifactRepository implements AutoCloseable {
             )""";
 
     /**
-     * @param legacyChatId chat that owns epics created before epics were bound to chats
+     * @param legacyChatId чат, которому принадлежат эпики, созданные до привязки эпиков к чатам
      */
     public ArtifactRepository(Path dbPath, long legacyChatId) {
         try {
@@ -82,18 +82,18 @@ public class ArtifactRepository implements AutoCloseable {
                             changed_by  TEXT,
                             changed_at  TEXT NOT NULL
                         )""");
-                // Link title shown in lists ("СТ ВТБО", "Макеты ИБ Figma"); null — the type is shown
+                // Название ссылки в списках («СТ ВТБО», «Макеты ИБ Figma»); null — показывается тип
                 addColumnIfMissing("artifacts", "title", "TEXT");
                 addColumnIfMissing("artifact_history", "old_title", "TEXT");
                 addColumnIfMissing("artifact_history", "new_title", "TEXT");
-                // SA/BA became roles of people; their documents are СТ/БТ
+                // SA/BA стали ролями людей; их документы — это СТ/БТ
                 LEGACY_TYPES.forEach((from, to) -> update("UPDATE artifacts SET type = ? WHERE type = ?", to, from));
-                // All epics are STRLP now: STRLPL-12 / STRLPDML-12 -> STRLP-12 (a clash keeps the old key)
+                // Теперь все эпики — STRLP: STRLPL-12 / STRLPDML-12 -> STRLP-12 (при совпадении старый ключ сохраняется)
                 for (String old : LEGACY_KEY_PREFIXES) {
                     update("UPDATE OR IGNORE epics SET key = 'STRLP-' || substr(key, length(?) + 2) WHERE key LIKE ? || '-%'",
                             old, old);
                 }
-                // People assigned to an epic by role (БА, СА, Дизайн); user_id is null for names typed by hand
+                // Люди, назначенные на эпик по ролям (БА, СА, Дизайн); user_id равен null для имён, введённых вручную
                 st.execute("""
                         CREATE TABLE IF NOT EXISTS epic_members (
                             id         INTEGER PRIMARY KEY,
@@ -106,7 +106,7 @@ public class ArtifactRepository implements AutoCloseable {
                             removed_by TEXT,
                             removed_at TEXT
                         )""");
-                // Members the bot has seen in a chat: Telegram gives bots no full member list
+                // Участники, которых бот видел в чате: Telegram не даёт ботам полный список участников
                 st.execute("""
                         CREATE TABLE IF NOT EXISTS chat_members (
                             chat_id   INTEGER NOT NULL,
@@ -123,7 +123,7 @@ public class ArtifactRepository implements AutoCloseable {
         }
     }
 
-    /** Rebuilds epics with chat_id and UNIQUE(chat_id, key); existing epics go to legacyChatId. */
+    /** Пересоздаёт таблицу epics с колонкой chat_id и UNIQUE(chat_id, key); существующие эпики уходят в legacyChatId. */
     private void migrateEpicsToChats(long legacyChatId) throws SQLException {
         try (Statement st = connection.createStatement()) {
             st.execute("PRAGMA foreign_keys = OFF");
@@ -149,7 +149,7 @@ public class ArtifactRepository implements AutoCloseable {
         }
     }
 
-    // --- Epics (each chat has its own) ---
+    // --- Эпики (у каждого чата свои) ---
 
     private static final String EPIC_COLUMNS = "SELECT id, chat_id, key, name, archived_at FROM epics ";
 
@@ -210,8 +210,8 @@ public class ArtifactRepository implements AutoCloseable {
     }
 
     /**
-     * Permanently deletes all epics, artifacts and history of the chat. Only for test chats —
-     * work data is never deleted.
+     * Окончательно удаляет все эпики, артефакты и историю чата. Только для тестовых чатов —
+     * рабочие данные не удаляются никогда.
      */
     public synchronized ChatDataStats deleteChatData(long chatId) {
         ChatDataStats stats = chatDataStats(chatId);
@@ -228,7 +228,7 @@ public class ArtifactRepository implements AutoCloseable {
             try {
                 connection.rollback();
             } catch (SQLException ignored) {
-                // original error is more important
+                // Исходная ошибка важнее
             }
             throw new IllegalStateException("Failed to delete data of chat " + chatId, e);
         } finally {
@@ -248,7 +248,7 @@ public class ArtifactRepository implements AutoCloseable {
         log.info("Epic {} archived by {}", id, user);
     }
 
-    // --- Artifacts ---
+    // --- Артефакты ---
 
     public synchronized List<Artifact> artifacts(long epicId) {
         List<Artifact> result = new ArrayList<>();
@@ -323,7 +323,7 @@ public class ArtifactRepository implements AutoCloseable {
         log.info("Artifact {} deleted by {}", artifactId, user);
     }
 
-    // --- Epic members (assignees by role) ---
+    // --- Участники эпиков (исполнители по ролям) ---
 
     public synchronized List<Assignee> assignees(long epicId) {
         List<Assignee> result = new ArrayList<>();
@@ -334,7 +334,7 @@ public class ArtifactRepository implements AutoCloseable {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     long id = rs.getLong("user_id");
-                    Long userId = rs.wasNull() ? null : id; // wasNull() refers to the last read column
+                    Long userId = rs.wasNull() ? null : id; // wasNull() относится к последней прочитанной колонке
                     result.add(new Assignee(rs.getLong("id"), rs.getLong("epic_id"), rs.getString("role"),
                             userId, rs.getString("name")));
                 }
@@ -345,7 +345,7 @@ public class ArtifactRepository implements AutoCloseable {
         return result;
     }
 
-    /** Adds a person to a role; a no-op if they are already there (same user id, or same typed name). */
+    /** Добавляет человека в роль; ничего не делает, если он уже там (тот же user id или то же введённое имя). */
     public synchronized void addAssignee(long epicId, String role, Long userId, String name, String user) {
         boolean exists = assignees(epicId).stream()
                 .filter(a -> a.role().equals(role))
@@ -364,7 +364,7 @@ public class ArtifactRepository implements AutoCloseable {
         log.info("Epic member {} removed by {}", assigneeId, user);
     }
 
-    // --- Chat members seen by the bot ---
+    // --- Участники чата, которых видел бот ---
 
     public synchronized void rememberMember(long chatId, long userId, String name, String username) {
         update("INSERT INTO chat_members (chat_id, user_id, name, username, last_seen) VALUES (?, ?, ?, ?, ?) "
@@ -394,7 +394,7 @@ public class ArtifactRepository implements AutoCloseable {
         connection.close();
     }
 
-    // --- Helpers ---
+    // --- Вспомогательные методы ---
 
     private interface Binder {
         void bind(PreparedStatement ps) throws SQLException;

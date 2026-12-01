@@ -11,8 +11,8 @@ import org.slf4j.LoggerFactory;
 import java.time.LocalDate;
 
 /**
- * Quartz job that fires every day; sends the reminder only on sprint reminder days
- * and keeps it pinned until unpin.time.
+ * Задача Quartz: срабатывает каждый день, но отправляет напоминание только в дни напоминаний спринта
+ * и держит его в закрепе до unpin.time.
  */
 public class ReminderJob implements Job {
 

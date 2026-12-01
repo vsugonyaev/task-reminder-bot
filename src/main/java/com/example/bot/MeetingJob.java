@@ -12,8 +12,8 @@ import org.slf4j.LoggerFactory;
 import java.time.LocalDate;
 
 /**
- * Quartz job that fires every day a few minutes before a meeting; if the meeting takes place today,
- * sends a reminder with a link to the room and deletes it after a while.
+ * Задача Quartz: срабатывает каждый день за несколько минут до встречи; если встреча сегодня,
+ * отправляет напоминание со ссылкой на комнату и через некоторое время удаляет его.
  */
 public class MeetingJob implements Job {
 

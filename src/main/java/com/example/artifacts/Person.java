@@ -1,6 +1,6 @@
 package com.example.artifacts;
 
 /**
- * Telegram user who can be assigned to an epic: seen in the chat or an administrator.
+ * Пользователь Telegram, которого можно назначить на эпик: виден в чате или является администратором.
  */
 public record Person(long userId, String name, String username) {}

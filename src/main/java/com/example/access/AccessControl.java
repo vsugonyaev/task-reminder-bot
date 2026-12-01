@@ -22,11 +22,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
- * Checks permissions by the member's status and tag in the chat:
- *  - owner and administrators — everything;
- *  - member without a tag — nothing (viewing commands are not restricted at all);
- *  - member with a tag — per rules; an empty rule allows any tagged member.
- * Tags are compared case-insensitively; member info is cached for a few minutes.
+ * Проверяет права по статусу и тегу участника в чате:
+ *  - владелец и администраторы — всё;
+ *  - участник без тега — ничего (команды просмотра не ограничены вовсе);
+ *  - участник с тегом — по правилам; пустое правило разрешает любому участнику с тегом.
+ * Теги сравниваются без учёта регистра; данные об участнике кэшируются на несколько минут.
  */
 public class AccessControl implements PermissionChecker {
 
@@ -36,7 +36,7 @@ public class AccessControl implements PermissionChecker {
     private record Member(boolean admin, String tag, Instant loadedAt) {}
 
     private final TelegramClient client;
-    /** Permission -> allowed tags (lower case); missing or empty — allowed to everyone. */
+    /** Право -> разрешённые теги (в нижнем регистре); отсутствующее или пустое — разрешено всем. */
     private final Map<Permission, Set<String>> rules;
     private final Map<String, Member> cache = new ConcurrentHashMap<>();
 
@@ -60,13 +60,13 @@ public class AccessControl implements PermissionChecker {
         return ok;
     }
 
-    /** Member tag in the chat (custom title for administrators); null if none or unknown. Cached. */
+    /** Тег участника в чате (пользовательский титул для администраторов); null, если его нет или он неизвестен. Кэшируется. */
     public String tag(long chatId, long userId) {
         Member member = member(chatId, userId);
         return member != null && member.tag() != null && !member.tag().isBlank() ? member.tag().trim() : null;
     }
 
-    /** Warns if regular members may change their own tag — then anyone could grant themselves access. */
+    /** Предупреждает, если обычные участники могут менять свой тег сами — тогда любой сможет выдать себе доступ. */
     public void checkChatSettings(long chatId) {
         try {
             ChatPermissions permissions = client.execute(GetChat.builder().chatId(chatId).build()).getPermissions();
@@ -102,7 +102,7 @@ public class AccessControl implements PermissionChecker {
         }
     }
 
-    /** Admins — always; no tag — never; otherwise the tag must be in the rule (empty rule — any tag). */
+    /** Админы — всегда; без тега — никогда; иначе тег должен быть в правиле (пустое правило — любой тег). */
     static boolean decide(boolean admin, String tag, Set<String> allowedTags) {
         if (admin) {
             return true;

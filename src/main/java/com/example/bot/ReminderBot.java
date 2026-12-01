@@ -58,18 +58,18 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
- * Minimal Telegram bot for scheduled reminders.
+ * Минимальный Telegram-бот для напоминаний по расписанию.
  *
- * Commands:
- *  - /help   — what the bot does and its commands (tailored to the chat and the user's rights)
- *  - /chatid — reveals chatId of any chat (needed to configure TG_CHAT_ID)
- *  - /sprint — shows current sprint and its reminder days
- *  - /test   — previews the next reminder (pinned for a few minutes); works only in test chats, never in the work chat
- *  - /test start — same for the sprint planning day warning
- *  - /test daily|planning|review — previews a meeting reminder (deleted after a few minutes)
- *  - artifact commands — see {@link ArtifactDialogs}; work in the work chat and test chats
- *    (each chat has its own data)
- *  - /test_cleanup — test chats only: deletes artifact data created in the chat
+ * Команды:
+ *  - /help   — что умеет бот и его команды (с учётом чата и прав пользователя)
+ *  - /chatid — показывает chatId любого чата (нужен для настройки TG_CHAT_ID)
+ *  - /sprint — показывает текущий спринт и его дни напоминаний
+ *  - /test   — предпросмотр ближайшего напоминания (закрепляется на несколько минут); работает только в тестовых чатах, никогда в рабочем
+ *  - /test start — то же для предупреждения о дне планирования спринта
+ *  - /test daily|planning|review — предпросмотр напоминания о встрече (удаляется через несколько минут)
+ *  - команды артефактов — см. {@link ArtifactDialogs}; работают в рабочем чате и тестовых чатах
+ *    (у каждого чата свои данные)
+ *  - /test_cleanup — только в тестовых чатах: удаляет данные артефактов, созданные в этом чате
  */
 public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatApi {
 
@@ -83,11 +83,11 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
     private final AppConfig config;
     private final SprintSchedule sprints;
     private final AccessControl access;
-    /** Null when artifacts are disabled (artifacts.enabled=false): only reminders work then. */
+    /** Null, когда артефакты выключены (artifacts.enabled=false): тогда работают только напоминания. */
     private final ArtifactDialogs artifacts;
 
     /**
-     * @param artifactRepository null — artifact features are disabled
+     * @param artifactRepository null — функции артефактов отключены
      */
     public ReminderBot(TelegramClient client, Scheduler scheduler, AppConfig config, SprintSchedule sprints,
                        ArtifactRepository artifactRepository) {
@@ -106,14 +106,14 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
         return config.testChatIds().contains(chatId);
     }
 
-    /** Startup checks of the work chat settings (logged as warnings); tags matter only for artifacts. */
+    /** Проверки настроек рабочего чата при запуске (пишутся как предупреждения); теги важны только для артефактов. */
     public void checkChatSettings() {
         if (artifacts != null) {
             access.checkChatSettings(config.chatId());
         }
     }
 
-    /** Shows bot commands in the "/" menu of the work chat and test chats (test chats also get test commands). */
+    /** Показывает команды бота в меню «/» рабочего чата и тестовых чатов (тестовые чаты получают ещё и тестовые команды). */
     public void registerCommands() {
         List<BotCommand> work = new ArrayList<>();
         work.add(new BotCommand("help", "Что умеет бот"));
@@ -152,7 +152,7 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
     public void consume(Update update) {
         try {
             if (update.hasCallbackQuery()) {
-                // Inline buttons with callbacks exist only in artifact dialogs
+                // Inline-кнопки с колбэками есть только в диалогах артефактов
                 if (artifacts != null) {
                     artifacts.onCallback(update.getCallbackQuery());
                 }
@@ -166,7 +166,7 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
 
     private void onMessage(Message message) {
         long chatId = message.getChatId();
-        // Telegram gives bots no member list: remember everyone who writes, to offer them as epic assignees
+        // Telegram не даёт ботам список участников: запоминаем всех, кто пишет, чтобы предлагать их как исполнителей эпика
         if (artifacts != null && message.getFrom() != null && (chatId == config.chatId() || isTestChat(chatId))) {
             artifacts.rememberMember(chatId, message.getFrom());
         }
@@ -191,7 +191,7 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
                     ? isTestChat(chatId)
                     : chatId == config.chatId() || isTestChat(chatId);
             if (artifacts != null && allowedChat && message.getFrom() != null) {
-                // Artifact dialogs clean up their own messages
+                // Диалоги артефактов сами убирают за собой сообщения
                 artifacts.onCommand(command, chatId, message.getFrom(), message.getMessageId());
             } else {
                 deleteLater(chatId, message.getMessageId(), config.commandsDeleteAfter());
@@ -206,10 +206,10 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
             return;
         }
         if (!OWN_COMMANDS.contains(command)) {
-            return; // someone else's command
+            return; // чужая команда
         }
 
-        // Every command and every reply to it is removed after commands.delete-after-minutes
+        // Каждая команда и каждый ответ на неё удаляются через commands.delete-after-minutes
         deleteLater(chatId, message.getMessageId(), config.commandsDeleteAfter());
         try {
             switch (command) {
@@ -234,11 +234,11 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
                     String msg = "🧪 <i>Тест: так будет выглядеть " + (start ? "предупреждение " : "напоминание ")
                             + DATE.format(day) + ". Сообщение удалится через "
                             + config.commandsDeleteAfter().toMinutes() + " мин.</i>\n\n" + text;
-                    // Pinned until deleted: deleting a message also removes it from pins
+                    // Закреплено до удаления: удаление сообщения убирает его и из закрепов
                     pinMessage(chatId, reply(chatId, msg));
                 }
 
-                default -> { /* not reachable: filtered by OWN_COMMANDS */ }
+                default -> { /* сюда не доходит: отфильтровано через OWN_COMMANDS */ }
             }
         } catch (RuntimeException e) {
             log.error("Failed to handle update in chat {}", chatId, e);
@@ -247,13 +247,13 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
 
     private static final Set<String> OWN_COMMANDS = Set.of("/chatid", "/sprint", "/help", "/test");
 
-    /** Commands of this bot (including renamed ones) — other bots' commands are not logged. */
+    /** Команды этого бота (включая переименованные) — чужие команды не логируются. */
     private static boolean isBotCommand(String command) {
         return OWN_COMMANDS.contains(command) || ArtifactDialogs.COMMANDS.containsKey(command)
                 || ArtifactDialogs.CLEANUP_COMMAND.equals(command) || ArtifactDialogs.RENAMED_COMMANDS.containsKey(command);
     }
 
-    /** "@username (id)" or "First Last (id)". */
+    /** «@username (id)» или «Имя Фамилия (id)». */
     private static String userLabel(User u) {
         if (u == null) {
             return "unknown";
@@ -263,14 +263,14 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
         return name + " (" + u.getId() + ")";
     }
 
-    /** Sends a reply to a command and schedules its deletion. Returns the message id. */
+    /** Отправляет ответ на команду и планирует его удаление. Возвращает id сообщения. */
     private int reply(long chatId, String html) {
         int id = sendAndGetMessageId(chatId, html);
         deleteLater(chatId, id, config.commandsDeleteAfter());
         return id;
     }
 
-    /** Help tailored to the chat; in work/test chats with artifacts on also shows the user's rights. */
+    /** Справка с учётом чата; в рабочем/тестовом чате при включённых артефактах также показывает права пользователя. */
     private void help(Message message) {
         long chatId = message.getChatId();
         HelpText.ChatKind kind = chatId == config.chatId() ? HelpText.ChatKind.WORK
@@ -301,17 +301,17 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
         sendMeetingReminder(chatId, meeting);
     }
 
-    // --- Retries of scheduled sends on network failures ---
+    // --- Повторные попытки при сетевых сбоях для отправок по расписанию ---
 
-    /** No retries: commands are handled on the single update thread, which must not sleep. */
+    /** Без повторов: команды обрабатываются в единственном потоке обновлений, который не должен спать. */
     static final List<Duration> NO_RETRIES = List.of();
-    /** Scheduled reminders: retry for ~15 minutes — a late reminder is better than a lost one. */
+    /** Напоминания по расписанию: повторяем ~15 минут — позднее напоминание лучше потерянного. */
     static final List<Duration> SCHEDULED_RETRIES = List.of(Duration.ofSeconds(15), Duration.ofSeconds(30),
             Duration.ofMinutes(1), Duration.ofMinutes(2), Duration.ofMinutes(4), Duration.ofMinutes(8));
-    /** A meeting reminder is useless once the meeting has started: retry for ~2 minutes. */
+    /** Напоминание о встрече бесполезно после её начала: повторяем ~2 минуты. */
     static final List<Duration> MEETING_RETRIES = List.of(Duration.ofSeconds(10), Duration.ofSeconds(20),
             Duration.ofSeconds(30), Duration.ofSeconds(60));
-    /** Unpin / delete of old messages. */
+    /** Открепление / удаление старых сообщений. */
     static final List<Duration> CLEANUP_RETRIES = List.of(Duration.ofSeconds(30), Duration.ofMinutes(1),
             Duration.ofMinutes(2));
 
@@ -321,8 +321,8 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
     }
 
     /**
-     * Runs a Telegram call, retrying after the given delays on network failures and on Telegram-side
-     * errors (429, 5xx). Other errors from Telegram (no rights, bad request) are not retried.
+     * Выполняет вызов Telegram, повторяя после сбоев сети и ошибок на стороне Telegram (429, 5xx)
+     * с указанными задержками. Прочие ошибки Telegram (нет прав, неверный запрос) не повторяются.
      */
     private <T> T withRetries(String action, List<Duration> delays, TelegramCall<T> call) throws TelegramApiException {
         for (int attempt = 0; ; attempt++) {
@@ -349,7 +349,7 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
             Integer code = r.getErrorCode();
             return code != null && (code == 429 || code >= 500);
         }
-        return true; // no answer from Telegram: timeout, no network
+        return true; // Telegram не ответил: таймаут, нет сети
     }
 
     private static String rootMessage(Throwable e) {
@@ -360,7 +360,7 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
         return root.getClass().getSimpleName() + ": " + root.getMessage();
     }
 
-    /** Sends a meeting reminder with a button to join; deletes it after meeting.delete-after-minutes. */
+    /** Отправляет напоминание о встрече с кнопкой подключения; удаляет его через meeting.delete-after-minutes. */
     public void sendMeetingReminder(long chatId, Meeting meeting) {
         sendMeetingReminder(chatId, meeting, NO_RETRIES);
     }
@@ -389,12 +389,12 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
         }
     }
 
-    /** One smiley per mentioned member: the reminder text (~300 chars) + 50 smiles fits the 4096 limit. */
+    /** По одному смайлу на упомянутого участника: текст напоминания (~300 символов) + 50 смайлов влезает в лимит 4096. */
     private static final int MAX_MENTIONED = 50;
 
     /**
-     * Silent mention of everyone the bot has seen in the chat: a row of smileys, each linking to one member
-     * (tg://user?id= links notify like @mentions). Empty when artifacts are disabled or nobody is known yet.
+     * Тихое упоминание всех, кого бот видел в чате: ряд смайлов, каждый ведёт на участника
+     * (ссылки tg://user?id= уведомляют так же, как @упоминания). Пусто, когда артефакты выключены или участников ещё нет.
      */
     public String mentionAll(long chatId) {
         if (artifacts == null) {
@@ -410,23 +410,23 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
         return sb.toString();
     }
 
-    /** Text of the reminder to close tasks for the given day. */
+    /** Текст напоминания закрыть задачи на указанный день. */
     public String reminderText(LocalDate day) {
         boolean lastDay = sprints.lastReminderDay(day).map(day::equals).orElse(false);
         return ReminderTexts.forDay(sprints.sprintOf(day), day, lastDay);
     }
 
-    /** Text of the planning day warning for the given day. */
+    /** Текст предупреждения о дне планирования на указанный день. */
     public String sprintStartText(LocalDate day) {
         return ReminderTexts.sprintStart(sprints.sprintOf(day), config.scrumMaster());
     }
 
-    /** Today if today's reminder is still ahead, otherwise the next reminder day. */
+    /** Сегодня, если сегодняшнее напоминание ещё впереди, иначе — следующий день напоминаний. */
     private LocalDate nextReminderDay() {
         return nextDay(config.reminderTime(), sprints::isReminderDay);
     }
 
-    /** Same for the sprint planning day warning. */
+    /** То же для предупреждения о дне планирования спринта. */
     private LocalDate nextPlanningDay() {
         return nextDay(config.sprintStartTime(), sprints::isPlanningDay);
     }
@@ -473,7 +473,7 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
         return sb.toString();
     }
 
-    /** "/test@my_bot" -> "/test" */
+    /** Преобразует "/test@my_bot" в "/test". */
     private static String parseCommand(String command) {
         int at = command.indexOf('@');
         return at >= 0 ? command.substring(0, at) : command;
@@ -517,7 +517,7 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
         }
     }
 
-    /** Called from UnpinJob (a Quartz thread), so it may wait for retries. */
+    /** Вызывается из UnpinJob (поток Quartz), поэтому может ждать повторных попыток. */
     public void unpinMessage(long chatId, int messageId) {
         try {
             withRetries("Unpin", CLEANUP_RETRIES, () -> client.execute(UnpinChatMessage.builder()
@@ -530,7 +530,7 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
         }
     }
 
-    // --- ChatApi (used by artifact dialogs) ---
+    // --- ChatApi (используется диалогами артефактов) ---
 
     @Override
     public int send(long chatId, String html, InlineKeyboardMarkup keyboard) {
@@ -559,7 +559,7 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
                     .replyMarkup(keyboard)
                     .build());
         } catch (TelegramApiException e) {
-            // Telegram rejects edits that change nothing — harmless
+            // Telegram отклоняет правки, которые ничего не меняют, — это безвредно
             if (e.getMessage() == null || !e.getMessage().contains("message is not modified")) {
                 throw new RuntimeException("Failed to edit message", e);
             }
@@ -614,7 +614,7 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
         deleteMessage(chatId, messageId, NO_RETRIES);
     }
 
-    /** With retries — only from Quartz jobs (DeleteJob), never on the update thread. */
+    /** С повторами — только из задач Quartz (DeleteJob), никогда из потока обновлений. */
     public void deleteMessage(long chatId, int messageId, List<Duration> retries) {
         try {
             withRetries("Delete", retries, () -> client.execute(DeleteMessage.builder()
@@ -623,14 +623,15 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
                     .build()));
             log.info("Deleted: chatId={}, messageId={}", chatId, messageId);
         } catch (TelegramApiException e) {
-            // Usually the message was already deleted by someone — not worth a stack trace
+            // Обычно сообщение уже удалил кто-то другой — не стоит писать stack trace
             log.warn("Failed to delete: chatId={}, messageId={}: {}", chatId, messageId, e.getMessage());
         }
     }
 
     /**
-     * Scheduled reminder: send, pin, unpin later. Called from Quartz jobs, so network failures are retried;
-     * if the pin fails after the message was sent, only the pin is retried — the message is not duplicated.
+     * Напоминание по расписанию: отправить, закрепить, позже открепить. Вызывается из задач Quartz,
+     * поэтому сетевые сбои повторяются; если закреп не удался после отправки сообщения, повторяется
+     * только закреп — сообщение не дублируется.
      */
     public void sendPinAndAutoUnpin(long chatId, String text, Duration pinDuration) {
         int messageId = sendAndGetMessageId(chatId, text, SCHEDULED_RETRIES);
@@ -638,7 +639,7 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
         scheduleMessageJob(UnpinJob.class, "unpin", chatId, messageId, pinDuration);
     }
 
-    /** Runs a one-off job (unpin, delete) for the message after the given delay. */
+    /** Планирует разовую задачу (открепить, удалить) для сообщения через указанную задержку. */
     private void scheduleMessageJob(Class<? extends Job> jobClass, String action,
                                     long chatId, int messageId, Duration after) {
         String key = action + "_" + chatId + "_" + messageId;

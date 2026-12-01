@@ -6,7 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Quartz job that unpins a previously pinned message.
+ * Задача Quartz, которая снимает закреп с ранее закреплённого сообщения.
  */
 public class UnpinJob implements Job {
 

@@ -1,8 +1,8 @@
 package com.example.artifacts;
 
 /**
- * Link to a document of a given type (БТ, СТ, Макеты, ...) for an epic.
- * The title is what lists show ("СТ ВТБО", "Макеты ИБ Figma"); null — the type is shown instead.
+ * Ссылка на документ заданного типа (БТ, СТ, Макеты, ...) для эпика.
+ * Название — то, что показывается в списках («СТ ВТБО», «Макеты ИБ Figma»); null — показывается тип.
  */
 public record Artifact(long id, long epicId, String type, String title, String url) {
 

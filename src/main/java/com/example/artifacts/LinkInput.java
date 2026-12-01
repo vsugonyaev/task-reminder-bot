@@ -7,25 +7,25 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Link found in a user message, plus the text around it as a suggested title.
+ * Ссылка из сообщения пользователя плюс текст вокруг неё как вариант названия.
  *
- * Users send links in many ways: a bare URL, "БТ: https://…", a URL without https://, or text copied from
- * Confluence/a browser where the URL is hidden behind the text (a Telegram "text_link"). Telegram marks
- * links with entities, so they are checked first; the text is searched as a fallback.
+ * Пользователи присылают ссылки по-разному: просто URL, «БТ: https://…», URL без https:// или текст,
+ * скопированный из Confluence/браузера, где URL скрыт за текстом («text_link» в Telegram).
+ * Telegram размечает ссылки сущностями (entities), поэтому сначала проверяются они, а текст — как запасной вариант.
  */
 public record LinkInput(String url, String title) {
 
     private static final Pattern URL_IN_TEXT = Pattern.compile(
             "(?i)(https?://[^\\s<>\"]+|www\\.[^\\s<>\"]+|[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z]{2,}/[^\\s<>\"]*)");
-    /** Scheme + host with a dot, no spaces. */
+    /** Схема + хост с точкой, без пробелов. */
     private static final Pattern VALID = Pattern.compile("(?i)^https?://[^\\s/?#]+\\.[^\\s/?#]+(?:[/?#]\\S*)?$");
     private static final String TRAILING_PUNCTUATION = ".,;:!?)»\"'";
 
-    /** Returns null if the message has no link. */
+    /** Возвращает null, если в сообщении нет ссылки. */
     public static LinkInput extract(String text, List<MessageEntity> entities) {
         String t = text == null ? "" : text;
         if (entities != null) {
-            // Text with a hidden link: the visible text is a ready-made title
+            // Текст со скрытой ссылкой: видимый текст — готовое название
             for (MessageEntity e : entities) {
                 if ("text_link".equals(e.getType()) && e.getUrl() != null) {
                     LinkInput link = of(e.getUrl(), slice(t, e));
@@ -68,7 +68,7 @@ public record LinkInput(String url, String title) {
         return new LinkInput(url, cleanTitle(title));
     }
 
-    /** "БТ: " / " — СТ ВТБО" / "Макеты ИБ (" → "БТ" / "СТ ВТБО" / "Макеты ИБ"; null if nothing is left. */
+    /** «БТ: » / « — СТ ВТБО» / «Макеты ИБ (» → «БТ» / «СТ ВТБО» / «Макеты ИБ»; null, если ничего не осталось. */
     private static String cleanTitle(String s) {
         if (s == null) {
             return null;

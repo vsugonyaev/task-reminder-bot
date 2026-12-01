@@ -24,14 +24,14 @@ import java.util.Set;
 import java.util.function.Function;
 
 /**
- * Application settings.
+ * Настройки приложения.
  *
- * Sources, from highest priority to lowest:
- *  1. environment variables TG_BOT_TOKEN, TG_CHAT_ID (secrets are better kept out of files);
- *  2. properties file (UTF-8): path from the CONFIG_FILE env var, otherwise ./config.properties;
- *  3. defaults below.
+ * Источники в порядке убывания приоритета:
+ *  1. переменные окружения TG_BOT_TOKEN, TG_CHAT_ID (секреты лучше не держать в файлах);
+ *  2. файл свойств (UTF-8): путь из переменной CONFIG_FILE, иначе ./config.properties;
+ *  3. значения по умолчанию ниже.
  *
- * See config.example.properties for all keys.
+ * Все ключи — в config.example.properties.
  */
 public record AppConfig(
         String botToken,
@@ -46,27 +46,27 @@ public record AppConfig(
         String meetingTeam,
         Duration meetingRemindBefore,
         Duration meetingDeleteAfter,
-        /** Enabled meetings only (those with a room set). */
+        /** Только включённые встречи (у которых задана комната). */
         Map<Meeting.Type, Meeting> meetings,
-        /** Commands and the bot replies to them are deleted after this. */
+        /** Через столько удаляются команды и ответы бота на них. */
         Duration commandsDeleteAfter,
-        /** Artifact commands on/off; when off the DB is not opened and only reminders work. */
+        /** Включение/выключение команд артефактов; когда выключено, БД не открывается и работают только напоминания. */
         boolean artifactsEnabled,
         Path artifactsDbPath,
         List<String> artifactTypes,
         List<String> artifactRoles,
-        /** Role -> member tag offered first when choosing assignees (БА -> BA). */
+        /** Роль -> тег участника, предлагаемый первым при выборе исполнителей (БА -> BA). */
         Map<String, String> artifactRoleTags,
-        /** Types whose links are per system ("СТ ВТБО", "СТ ВТБ Про"); other types have one link titled by type. */
+        /** Типы, чьи ссылки зависят от системы («СТ ВТБО», «СТ ВТБ Про»); у остальных типов одна ссылка с названием типа. */
         List<String> artifactSystemTypes,
         List<String> artifactSystems,
-        /** Prefix the bot adds to epic numbers: "123" -> "STRLP-123". */
+        /** Префикс, который бот подставляет к номерам эпиков: «123» -> «STRLP-123». */
         String epicKeyPrefix,
         Duration artifactResultTtl,
         Duration artifactDialogTimeout,
-        /** Chats where test commands (/test) work; never the work chat. */
+        /** Чаты, где работают тестовые команды (/test); никогда не рабочий чат. */
         Set<Long> testChatIds,
-        /** Permission -> tags allowed to use it; empty set — everyone. */
+        /** Право -> теги, которым оно разрешено; пустое множество — всем. */
         Map<Permission, Set<String>> accessRules,
         Path source
 ) {
@@ -206,7 +206,7 @@ public record AppConfig(
         return Arrays.stream(value.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
     }
 
-    /** meeting.&lt;type&gt;.room / meeting.&lt;type&gt;.time; an empty room disables the meeting. */
+    /** meeting.&lt;type&gt;.room / meeting.&lt;type&gt;.time; пустая комната отключает встречу. */
     private static Map<Meeting.Type, Meeting> meetings(Properties props) {
         Map<Meeting.Type, Meeting> result = new EnumMap<>(Meeting.Type.class);
         for (Meeting.Type type : Meeting.Type.values()) {
@@ -227,14 +227,14 @@ public record AppConfig(
         return LocalDate.now(zone);
     }
 
-    /** How long a message sent now should stay pinned (until unpin.time today). */
+    /** Как долго сообщение, отправленное сейчас, должно оставаться в закрепе (до unpin.time сегодня). */
     public Duration untilUnpinTime() {
         ZonedDateTime now = ZonedDateTime.now(zone);
         Duration d = Duration.between(now, now.with(unpinTime));
         return d.isNegative() ? Duration.ZERO : d;
     }
 
-    /** Short label for messages, e.g. "МСК" for Europe/Moscow. */
+    /** Короткая подпись для сообщений, например «МСК» для Europe/Moscow. */
     public String zoneLabel() {
         return zone.getId().equals("Europe/Moscow") ? "МСК" : zone.getId();
     }
@@ -261,7 +261,7 @@ public record AppConfig(
         };
     }
 
-    /** Latin letters only, as in Jira keys. */
+    /** Только латинские буквы, как в ключах Jira. */
     private static String keyPrefix(String value) {
         if (!value.matches("[A-Za-z]+")) {
             throw new IllegalArgumentException("expected Latin letters, e.g. STRLP");
@@ -269,7 +269,7 @@ public record AppConfig(
         return value.toUpperCase(java.util.Locale.ROOT);
     }
 
-    /** "a=1, b=2" -> {a=1, b=2} (in order). */
+    /** «a=1, b=2» -> {a=1, b=2} (в том же порядке). */
     private static Map<String, String> pairs(String value) {
         Map<String, String> result = new java.util.LinkedHashMap<>();
         for (String item : list(value)) {
@@ -282,7 +282,7 @@ public record AppConfig(
         return Collections.unmodifiableMap(result);
     }
 
-    /** "a, b ,c" -> [a, b, c]; must not be empty or contain duplicates. */
+    /** «a, b ,c» -> [a, b, c]; список не должен быть пустым или содержать дубликаты. */
     private static List<String> list(String value) {
         List<String> items = Arrays.stream(value.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
         if (items.isEmpty()) {
@@ -304,7 +304,7 @@ public record AppConfig(
 
     @Override
     public String toString() {
-        // Never log the token
+        // Токен никогда не логируем
         return "AppConfig[source=" + (source != null ? source : "defaults + env")
                 + ", chatId=" + chatId + ", zone=" + zone
                 + ", sprintStartTime=" + sprintStartTime + ", reminderTime=" + reminderTime

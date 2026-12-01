@@ -12,10 +12,10 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Reminder texts (Telegram HTML).
+ * Тексты напоминаний (Telegram HTML).
  *
- * Regular texts are shuffled once per sprint and picked by the day of the sprint,
- * so they never repeat within a sprint and come in a different order every sprint.
+ * Обычные тексты перемешиваются один раз за спринт и выбираются по дню спринта,
+ * поэтому не повторяются внутри спринта и каждый спринт идут в новом порядке.
  */
 public final class ReminderTexts {
 
@@ -109,7 +109,7 @@ public final class ReminderTexts {
                     + "Последний шанс закрыть задачи с гордостью, а не с объяснительной 📝"
     );
 
-    /** Sprint planning day warnings: red "stop" banner + quote, so they look nothing like regular reminders. */
+    /** Предупреждения в день планирования спринта: красный баннер «стоп» + цитата, чтобы не путать с обычными напоминаниями. */
     private static final String SPRINT_START_HEADER =
             "⛔⛔⛔⛔⛔⛔⛔⛔\n"
                     + "<b>🚫 СЕГОДНЯ ЗАДАЧИ НЕ ЗАКРЫВАЕМ! 🚫</b>\n"
@@ -143,7 +143,7 @@ public final class ReminderTexts {
                 + SPRINT_START_FOOTER.formatted(escapeHtml(scrumMaster));
     }
 
-    /** Short meeting reminder: no jokes, just what / when / where. */
+    /** Короткое напоминание о встрече: без шуток, только что / когда / где. */
     public static String meeting(Meeting meeting, String team, Duration before) {
         Meeting.Type type = meeting.type();
         return type.emoji() + " <b>Через " + before.toMinutes() + " мин — " + type.title() + "</b>\n"

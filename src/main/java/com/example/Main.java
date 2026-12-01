@@ -23,13 +23,13 @@ import static org.quartz.JobBuilder.newJob;
 import static org.quartz.TriggerBuilder.newTrigger;
 
 /**
- * Starts Telegram bot and Quartz scheduler.
+ * Запускает Telegram-бота и планировщик Quartz.
  *
- * Schedule (times and sprints are configured in config.properties, see {@link AppConfig}):
- *  - planning day (first working day of a sprint) — warning not to close tasks today;
- *  - every other working day of a sprint — reminder to close tasks;
- *  - a few minutes before team meetings (planning / daily / review) — reminder with a link to the room.
- * Days off are taken from the Russian production calendar.
+ * Расписание (время и параметры спринтов задаются в config.properties, см. {@link AppConfig}):
+ *  - день планирования (первый рабочий день спринта) — предупреждение, что сегодня задачи не закрываем;
+ *  - каждый следующий рабочий день спринта — напоминание закрыть задачи;
+ *  - за несколько минут до встреч команды (планирование / дейлик / обзор) — напоминание со ссылкой на комнату.
+ * Выходные и праздники берутся из производственного календаря РФ.
  */
 public class Main {
 
@@ -39,8 +39,8 @@ public class Main {
         try {
             start();
         } catch (Exception e) {
-            // Without an explicit exit the JVM keeps running on Quartz threads and the bot hangs half-started;
-            // exiting lets the supervisor (run.cmd / systemd) restart it, e.g. once the network is up
+            // Без явного выхода JVM продолжит работать на потоках Quartz, и бот зависнет наполовину запущенным;
+            // выход позволяет супервизору (run.cmd / systemd) перезапустить его, например когда появится сеть
             log.error("Startup failed, exiting", e);
             System.exit(1);
         }
@@ -54,7 +54,7 @@ public class Main {
                 config.sprintAnchor(), config.sprintLengthDays(), new ProductionCalendar());
         Scheduler scheduler = StdSchedulerFactory.getDefaultScheduler();
 
-        // Artifacts are switched off by default (artifacts.enabled) — then only reminders work and no DB is opened
+        // Артефакты по умолчанию выключены (artifacts.enabled) — тогда работают только напоминания, а БД не открывается
         ArtifactRepository artifactRepository = config.artifactsEnabled()
                 ? new ArtifactRepository(config.artifactsDbPath(), config.chatId())
                 : null;
@@ -70,7 +70,7 @@ public class Main {
         bot.registerCommands();
         bot.checkChatSettings();
 
-        // Both jobs fire every day and decide themselves whether today is their day
+        // Обе задачи срабатывают каждый день и сами решают, их ли сегодня день
         scheduleDaily(scheduler, ReminderJob.class, "reminder", config.reminderTime(), config);
         scheduleDaily(scheduler, SprintStartJob.class, "sprintStart", config.sprintStartTime(), config);
         for (Meeting meeting : config.meetings().values()) {

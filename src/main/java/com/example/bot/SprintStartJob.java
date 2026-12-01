@@ -11,8 +11,8 @@ import org.slf4j.LoggerFactory;
 import java.time.LocalDate;
 
 /**
- * Quartz job that fires every day; on the planning day of a sprint warns the team
- * not to close tasks today and keeps the warning pinned until unpin.time.
+ * Задача Quartz: срабатывает каждый день; в день планирования спринта предупреждает команду,
+ * что сегодня задачи не закрываем, и держит предупреждение в закрепе до unpin.time.
  */
 public class SprintStartJob implements Job {
 

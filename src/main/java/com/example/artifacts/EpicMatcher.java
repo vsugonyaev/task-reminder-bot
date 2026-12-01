@@ -9,20 +9,20 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Parses epic input and finds epics similar by name or by number.
+ * Разбирает ввод эпика и ищет похожие эпики по названию или номеру.
  *
- * Users send just the number and the name ("123 Кешбэк в лесенке"); the key prefix (STRLP) is added by the bot.
- * "STRLP-123 Название" is accepted too; any other prefix ("ABC-12", the old "STRLPL-12") is reported as foreign.
+ * Пользователи присылают просто номер и название («123 Кешбэк в лесенке»); префикс ключа (STRLP) подставляет бот.
+ * Вариант «STRLP-123 Название» тоже принимается; любой другой префикс («ABC-12», старый «STRLPL-12») считается чужим.
  */
 public class EpicMatcher {
 
-    /** Parsed user input; name is null when only the number was given. */
+    /** Разобранный ввод пользователя; name равен null, если указан только номер. */
     public record ParsedEpic(String key, String name) {}
 
     private static final double MIN_SCORE = 0.5;
     private static final int MAX_RESULTS = 8;
     private static final Pattern NUMBER = Pattern.compile("\\d{2,}");
-    /** A Jira-like key at the start: "ABC-12…", "STRLPL-12…" (Latin letters and a dash, so "Кешбэк 2026" is not one). */
+    /** Ключ в стиле Jira в начале: «ABC-12…», «STRLPL-12…» (латиница и дефис, поэтому «Кешбэк 2026» — не ключ). */
     private static final Pattern ANY_PREFIX = Pattern.compile("^\\s*([A-Za-z]+)\\s*-\\s*\\d+");
 
     private final String prefix;
@@ -30,7 +30,7 @@ public class EpicMatcher {
 
     public EpicMatcher(String keyPrefix) {
         this.prefix = keyPrefix.toUpperCase(Locale.ROOT);
-        // "123 Name", "123 — Name", "123: Name", "123", and the same with "STRLP-" / "strlp " in front
+        // «123 Название», «123 — Название», «123: Название», просто «123», и те же варианты с «STRLP-» / «strlp » впереди
         keyPattern = Pattern.compile("^\\s*(?:" + Pattern.quote(prefix) + "\\s*[-–—]?\\s*)?(\\d+)(?:[\\s\\-–—:.]+(.+?))?\\s*$",
                 Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     }
@@ -51,7 +51,7 @@ public class EpicMatcher {
         return new ParsedEpic(prefix + "-" + Long.parseLong(m.group(1)), name);
     }
 
-    /** The prefix of a key from another project ("ABC" in "ABC-12 Name"), or null. */
+    /** Префикс ключа из другого проекта («ABC» в «ABC-12 Название») или null. */
     public String foreignPrefix(String text) {
         Matcher m = ANY_PREFIX.matcher(text);
         if (m.find() && !m.group(1).equalsIgnoreCase(prefix)) {
@@ -60,7 +60,7 @@ public class EpicMatcher {
         return null;
     }
 
-    /** Epics whose number matches digits in the query or whose name is similar, best first. */
+    /** Эпики, у которых совпал номер из запроса или похожее название, лучшие первыми. */
     public List<Epic> similar(String query, List<Epic> epics) {
         List<String> numbers = NUMBER.matcher(query).results().map(r -> r.group()).toList();
         ParsedEpic parsed = parse(query);
@@ -102,7 +102,7 @@ public class EpicMatcher {
         }
         long matched = q.stream().filter(qt -> n.stream().anyMatch(nt -> tokensMatch(qt, nt))).count();
         double dice = 2.0 * matched / (q.size() + n.size());
-        // All query words found in the name — a strong match even if the name is longer
+        // Все слова запроса нашлись в названии — сильное совпадение, даже если название длиннее
         double coverage = matched == q.size() ? 0.75 : 0;
         String qs = String.join(" ", q);
         String ns = String.join(" ", n);
@@ -121,7 +121,7 @@ public class EpicMatcher {
         return result;
     }
 
-    /** Same word up to endings and typos: "оплаты" ~ "оплата", "платёж" ~ "платежи". */
+    /** Одно и то же слово с точностью до окончаний и опечаток: «оплаты» ~ «оплата», «платёж» ~ «платежи». */
     private static boolean tokensMatch(String a, String b) {
         if (a.equals(b)) {
             return true;

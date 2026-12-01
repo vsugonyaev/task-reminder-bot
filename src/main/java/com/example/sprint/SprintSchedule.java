@@ -9,11 +9,11 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Fixed-length sprints going back to back from an anchor date.
+ * Спринты фиксированной длины, идущие подряд от опорной даты.
  *
- * The first working day of a sprint is the planning day: tasks must not be closed,
- * so the team gets a warning instead of a reminder.
- * Reminders to close tasks are sent on every other working day of the sprint.
+ * Первый рабочий день спринта — день планирования: задачи закрывать нельзя,
+ * поэтому вместо напоминания команда получает предупреждение.
+ * Напоминания закрыть задачи отправляются в каждый следующий рабочий день спринта.
  */
 public class SprintSchedule {
 
@@ -29,14 +29,14 @@ public class SprintSchedule {
         this.calendar = calendar;
     }
 
-    /** Sprint containing the date; number is relative to the anchor sprint (which is 1). */
+    /** Спринт, содержащий дату; номер отсчитывается от опорного спринта (он — первый). */
     public Sprint sprintOf(LocalDate date) {
         long index = Math.floorDiv(ChronoUnit.DAYS.between(anchor, date), lengthDays);
         LocalDate start = anchor.plusDays(index * lengthDays);
         return new Sprint((int) index + 1, start, start.plusDays(lengthDays - 1));
     }
 
-    /** First working day of the sprint (empty if the whole sprint is days off). */
+    /** Первый рабочий день спринта (пусто, если весь спринт — выходные). */
     public Optional<LocalDate> planningDay(Sprint sprint) {
         for (LocalDate d = sprint.start(); !d.isAfter(sprint.end()); d = d.plusDays(1)) {
             if (calendar.isWorkingDay(d)) {
@@ -54,7 +54,7 @@ public class SprintSchedule {
         return calendar.isWorkingDay(date) && !isPlanningDay(date);
     }
 
-    /** Last reminder day of the sprint containing the date (empty if there are none). */
+    /** Последний день напоминаний спринта, содержащего дату (пусто, если таких дней нет). */
     public Optional<LocalDate> lastReminderDay(LocalDate date) {
         List<LocalDate> days = reminderDays(sprintOf(date));
         return days.isEmpty() ? Optional.empty() : Optional.of(days.getLast());

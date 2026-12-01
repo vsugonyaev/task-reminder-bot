@@ -6,11 +6,11 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * Telegram operations the artifact dialogs need. All texts are Telegram HTML, link previews are disabled.
+ * Операции Telegram, нужные диалогам артефактов. Все тексты — Telegram HTML, превью ссылок отключены.
  */
 public interface ChatApi {
 
-    /** Returns the id of the sent message. Keyboard may be null. */
+    /** Возвращает id отправленного сообщения. Клавиатура может быть null. */
     int send(long chatId, String html, InlineKeyboardMarkup keyboard);
 
     void edit(long chatId, int messageId, String html, InlineKeyboardMarkup keyboard);
@@ -21,9 +21,9 @@ public interface ChatApi {
 
     void deleteLater(long chatId, int messageId, Duration after);
 
-    /** Human administrators of the chat (empty on failure). */
+    /** Администраторы-люди чата (пустой список при ошибке). */
     List<Person> administrators(long chatId);
 
-    /** Member tag in the chat (custom title for administrators); null if none or unknown. */
+    /** Тег участника в чате (пользовательский титул для администраторов); null, если его нет или он неизвестен. */
     String memberTag(long chatId, long userId);
 }

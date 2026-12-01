@@ -18,12 +18,12 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Russian production calendar: weekends, federal holidays, transferred days off and working Saturdays.
+ * Производственный календарь РФ: выходные, федеральные праздники, перенесённые дни отдыха и рабочие субботы.
  *
- * Data source: isdayoff.ru (one char per day of year: '0' — working day, '1' — day off).
- * Each year is cached in memory and refreshed weekly, since the calendar may be adjusted by decree.
- * If the API is unavailable or the year is not published yet, falls back to weekends + fixed federal holidays
- * (without transfers).
+ * Источник данных: isdayoff.ru (по одному символу на день года: '0' — рабочий день, '1' — выходной).
+ * Каждый год кэшируется в памяти и обновляется раз в неделю, так как календарь могут скорректировать указом.
+ * Если API недоступен или год ещё не опубликован, используется запасной вариант: выходные + фиксированные
+ * федеральные праздники (без переносов).
  */
 public class ProductionCalendar {
 
@@ -32,11 +32,12 @@ public class ProductionCalendar {
     private static final String API_URL = "https://isdayoff.ru/api/getdata?cc=ru&year=";
     private static final Duration CACHE_TTL = Duration.ofDays(7);
     /**
-     * After a failed load don't ask again for a while: the calendar is consulted day by day, and waiting for
-     * an unreachable site on every call delayed startup by minutes and would delay reminders the same way.
+     * После неудачной загрузки не спрашиваем снова какое-то время: календарь опрашивается день за днём,
+     * и ожидание недоступного сайта при каждом вызове задерживало запуск на минуты — так же задерживались
+     * бы и напоминания.
      */
     private static final Duration RETRY_AFTER_FAILURE = Duration.ofMinutes(30);
-    /** A real year has at least 104 weekend days; anything less means the year is not published. */
+    /** В настоящем году не меньше 104 выходных дней; меньше — значит, год ещё не опубликован. */
     private static final int MIN_DAYS_OFF = 104;
 
     private static final Set<MonthDay> FEDERAL_HOLIDAYS = Set.of(
@@ -86,7 +87,7 @@ public class ProductionCalendar {
             return fresh;
         }
         failedAt.put(year, Instant.now());
-        // Keep using stale data rather than the rough fallback
+        // Лучше использовать устаревшие данные, чем грубый запасной вариант
         return cached != null ? cached.days() : null;
     }
 

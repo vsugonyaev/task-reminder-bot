@@ -1,7 +1,7 @@
 package com.example.util;
 
 /**
- * Helpers for Telegram HTML parse mode.
+ * Вспомогательные методы для режима Telegram HTML.
  */
 public final class Html {
 

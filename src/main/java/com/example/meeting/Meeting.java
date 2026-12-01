@@ -6,16 +6,16 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 
 /**
- * A recurring team meeting bound to sprint days.
+ * Регулярная встреча команды, привязанная к дням спринта.
  */
 public record Meeting(Type type, LocalTime time, String room) {
 
     public enum Type {
-        /** First working day of a sprint. */
+        /** Первый рабочий день спринта. */
         PLANNING("planning", "🗓", "Планирование спринта"),
-        /** Every working day except the first and the last day of a sprint. */
+        /** Каждый рабочий день спринта, кроме первого и последнего. */
         DAILY("daily", "☀️", "Дейлик"),
-        /** Last working day of a sprint. */
+        /** Последний рабочий день спринта. */
         REVIEW("review", "🎬", "Обзор спринта");
 
         private final String key;
@@ -28,7 +28,7 @@ public record Meeting(Type type, LocalTime time, String room) {
             this.title = title;
         }
 
-        /** Config key part and /test argument, e.g. "daily". */
+        /** Часть ключа в конфиге и аргумент /test, например «daily». */
         public String key() {
             return key;
         }

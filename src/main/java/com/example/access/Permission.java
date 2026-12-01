@@ -1,14 +1,14 @@
 package com.example.access;
 
 /**
- * Actions restricted by member tags. Config key: access.&lt;key&gt; = comma-separated tags (empty — everyone).
+ * Действия, ограниченные тегами участников. Ключ в конфиге: access.&lt;key&gt; = теги через запятую (пусто — всем).
  */
 public enum Permission {
-    /** Add artifacts, replace and rename links, change assignees (/artifact_add). */
+    /** Добавление артефактов, замена и переименование ссылок, изменение исполнителей (/artifact_add). */
     ARTIFACT_EDIT("artifact-edit"),
-    /** Delete artifact links (/artifact_add → link → delete). */
+    /** Удаление ссылок артефактов (/artifact_add → ссылка → удалить). */
     ARTIFACT_DELETE("artifact-delete"),
-    /** Archive epics (/archivate). */
+    /** Архивация эпиков (/archivate). */
     EPIC_ARCHIVE("epic-archive");
 
     private final String key;
