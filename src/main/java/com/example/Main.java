@@ -69,6 +69,8 @@ public class Main {
         botsApplication.registerBot(config.botToken(), bot);
         bot.registerCommands();
         bot.checkChatSettings();
+        // Задачи снятия закрепа живут в памяти: закреплённые до перезапуска сообщения иначе останутся висеть вечно
+        bot.unpinStaleBotMessages(config.chatId());
 
         // Обе задачи срабатывают каждый день и сами решают, их ли сегодня день
         scheduleDaily(scheduler, ReminderJob.class, "reminder", config.reminderTime(), config);

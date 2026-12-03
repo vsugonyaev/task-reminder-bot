@@ -15,7 +15,9 @@ import org.telegram.telegrambots.meta.api.methods.pinnedmessages.PinChatMessage;
 import org.telegram.telegrambots.meta.api.methods.pinnedmessages.UnpinChatMessage;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
+import org.telegram.telegrambots.meta.api.methods.GetMe;
 import org.telegram.telegrambots.meta.api.methods.commands.SetMyCommands;
+import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChat;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChatAdministrators;
 import org.telegram.telegrambots.meta.api.methods.updatingmessages.DeleteMessage;
 import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageText;
@@ -314,6 +316,14 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
     /** Открепление / удаление старых сообщений. */
     static final List<Duration> CLEANUP_RETRIES = List.of(Duration.ofSeconds(30), Duration.ofMinutes(1),
             Duration.ofMinutes(2));
+    /**
+     * Машина с ботом регулярно теряет сеть около 2 часов ночи (DNS молчит ~2 часа) — как раз когда
+     * срабатывает открепление (unpin.time 23:59 МСК ≈ 02:00 локально). Короткие повторы этот провал
+     * не переживают, поэтому неудачное открепление перепланируется каждые 30 минут — примерно до 10:00 МСК,
+     * когда сеть точно вернётся.
+     */
+    static final int MAX_UNPIN_ATTEMPTS = 20;
+    static final Duration UNPIN_RETRY_DELAY = Duration.ofMinutes(30);
 
     @FunctionalInterface
     private interface TelegramCall<T> {
@@ -517,7 +527,10 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
         }
     }
 
-    /** Вызывается из UnpinJob (поток Quartz), поэтому может ждать повторных попыток. */
+    /**
+     * Вызывается из UnpinJob (поток Quartz), поэтому может ждать повторных попыток.
+     * При неудаче бросает исключение — UnpinJob перепланирует следующую попытку.
+     */
     public void unpinMessage(long chatId, int messageId) {
         try {
             withRetries("Unpin", CLEANUP_RETRIES, () -> client.execute(UnpinChatMessage.builder()
@@ -526,7 +539,56 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
                     .build()));
             log.info("Unpinned: chatId={}, messageId={}", chatId, messageId);
         } catch (TelegramApiException e) {
-            log.error("Failed to unpin: chatId={}, messageId={}", chatId, messageId, e);
+            log.warn("Unpin attempt failed: chatId={}, messageId={}: {}", chatId, messageId, e.getMessage());
+            throw new RuntimeException("Failed to unpin message", e);
+        }
+    }
+
+    /** Планирует очередную попытку открепления (вызывается из UnpinJob, когда сеть всё ещё лежит). */
+    public void scheduleUnpinRetry(long chatId, int messageId, int attempt) {
+        scheduleMessageJob(UnpinJob.class, "unpin", chatId, messageId, UNPIN_RETRY_DELAY, attempt);
+    }
+
+    /**
+     * Открепляет собственные сообщения бота, закреплённые до сегодняшнего дня. В Telegram нет метода
+     * «список всех закрепов»: getChat возвращает только последний закреп, поэтому работаем циклом
+     * «прочитать последний -> открепить -> прочитать снова». Закрепы людей и сегодняшние закрепы
+     * (например, напоминание, закреплённое прямо перед перезапуском) не трогаем.
+     * Вызывается при старте и перед отправкой нового закрепа: задачи открепления живут в памяти,
+     * и каждый перезапуск иначе оставляет свои закрепы висеть вечно.
+     */
+    public void unpinStaleBotMessages(long chatId) {
+        try {
+            Long botId = client.execute(GetMe.builder().build()).getId();
+            long todayStart = LocalDate.now(config.zone()).atStartOfDay(config.zone()).toEpochSecond();
+            for (int i = 0; i < 20; i++) {
+                Message pinned = client.execute(GetChat.builder().chatId(String.valueOf(chatId)).build())
+                        .getPinnedMessage();
+                if (pinned == null) {
+                    log.info("Stale pin cleanup: no pins left in chat {}", chatId);
+                    return;
+                }
+                if (pinned.getFrom() == null || pinned.getDate() == null) {
+                    log.info("Stale pin cleanup: latest pin {} in chat {} has no author/date, leaving it",
+                            pinned.getMessageId(), chatId);
+                    return;
+                }
+                if (!botId.equals(pinned.getFrom().getId())) {
+                    log.info("Stale pin cleanup: latest pin {} in chat {} is by {}, not by this bot — leaving it",
+                            pinned.getMessageId(), chatId, userLabel(pinned.getFrom()));
+                    return;
+                }
+                if (pinned.getDate() >= todayStart) {
+                    log.info("Stale pin cleanup: latest pin {} in chat {} is from today — leaving it",
+                            pinned.getMessageId(), chatId);
+                    return;
+                }
+                log.info("Unpinning stale message: chatId={}, messageId={}", chatId, pinned.getMessageId());
+                unpinMessage(chatId, pinned.getMessageId());
+            }
+            log.warn("Stopped stale pin cleanup after 20 iterations in chat {}", chatId);
+        } catch (TelegramApiException | RuntimeException e) {
+            log.warn("Failed to clean up stale pins in chat {}: {}", chatId, e.getMessage());
         }
     }
 
@@ -634,6 +696,7 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
      * только закреп — сообщение не дублируется.
      */
     public void sendPinAndAutoUnpin(long chatId, String text, Duration pinDuration) {
+        unpinStaleBotMessages(chatId);
         int messageId = sendAndGetMessageId(chatId, text, SCHEDULED_RETRIES);
         pinMessage(chatId, messageId, SCHEDULED_RETRIES);
         scheduleMessageJob(UnpinJob.class, "unpin", chatId, messageId, pinDuration);
@@ -642,12 +705,19 @@ public class ReminderBot implements LongPollingSingleThreadUpdateConsumer, ChatA
     /** Планирует разовую задачу (открепить, удалить) для сообщения через указанную задержку. */
     private void scheduleMessageJob(Class<? extends Job> jobClass, String action,
                                     long chatId, int messageId, Duration after) {
-        String key = action + "_" + chatId + "_" + messageId;
+        scheduleMessageJob(jobClass, action, chatId, messageId, after, 0);
+    }
+
+    /** То же, с номером попытки (0 = первая) в данных задачи. */
+    private void scheduleMessageJob(Class<? extends Job> jobClass, String action,
+                                    long chatId, int messageId, Duration after, int attempt) {
+        String key = action + "_" + chatId + "_" + messageId + "_" + attempt;
 
         JobDetail job = JobBuilder.newJob(jobClass)
                 .withIdentity(key)
                 .usingJobData("chatId", chatId)
                 .usingJobData("messageId", messageId)
+                .usingJobData("attempt", attempt)
                 .build();
 
         Trigger trigger = TriggerBuilder.newTrigger()
